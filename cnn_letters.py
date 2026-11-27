@@ -53,16 +53,21 @@ def prepare(img):
     return out
 
 def cnn(num_classes):
-    model = models.Sequential()
-    model.add(layers.Input((28, 28, 1)))
-    model.add(layers.Conv2D(32, (3, 3), activation='relu'))
-    model.add(layers.MaxPooling2D((2, 2)))
-    model.add(layers.Conv2D(64, (3, 3), activation='relu'))
-    model.add(layers.MaxPooling2D((2, 2)))
-    model.add(layers.Conv2D(64, (3, 3), activation='relu'))
-    model.add(layers.Flatten())
-    model.add(layers.Dense(64, activation='relu'))
-    model.add(layers.Dense(num_classes, activation='softmax'))
+
+    model = models.Sequential([
+        layers.Input((28, 28, 1)),
+        layers.Rescaling(1. / 255),
+        layers.Conv2D(32, (3, 3), activation='relu'),
+        layers.MaxPooling2D((2, 2)),
+
+        layers.Conv2D(32, (3, 3), activation='relu'),
+        layers.MaxPooling2D((2, 2)),
+
+        layers.Conv2D(32, (3, 3), activation='relu'),
+        layers.Flatten(),
+        layers.Dense(64, activation='relu'),
+        layers.Dense(num_classes, activation='softmax')
+    ])
     model.summary()
 
     model.compile(
@@ -72,9 +77,9 @@ def cnn(num_classes):
     )
     return model
 
-def train(name, x_train, y_train, x_test, y_test, num_classes, epochs):
-    x_train = x_train.reshape((-1, 28, 28, 1)).astype("float32") / 255.0
-    x_test = x_test.reshape((-1, 28, 28, 1)).astype("float32") / 255.0
+def train(name, x_train, y_train, x_test, y_test, num_classes, epochs, batch_size):
+    x_train = x_train.reshape((-1, 28, 28, 1)).astype("float32")
+    x_test = x_test.reshape((-1, 28, 28, 1)).astype("float32")
     y_train = to_categorical(y_train, num_classes)
     y_test = to_categorical(y_test, num_classes)
 
@@ -87,7 +92,7 @@ def train(name, x_train, y_train, x_test, y_test, num_classes, epochs):
     model.fit(
         x_train, y_train,
         epochs=epochs,
-        batch_size=64,
+        batch_size=batch_size,
         validation_split=0.2,
         validation_freq=1,
         callbacks=callbacks
@@ -149,7 +154,7 @@ def draw_and_predict(en_model, bg_model):
         global result_text
         if canvas.max() == 0:
             return
-        small = prepare(canvas).reshape((1, 28, 28, 1)).astype("float32") / 255.0
+        small = prepare(canvas).reshape((1, 28, 28, 1)).astype("float32")
         if mode == "EN":
             pred = en_model.predict(small, verbose=0)[0]
             idx = int(np.argmax(pred))
@@ -205,10 +210,10 @@ if __name__ == "__main__":
     print(backend.backend())
 
     en_x_tr, en_y_tr, en_x_te, en_y_te = load_emnist()
-    en_model, en_acc = train("emnist", en_x_tr, en_y_tr, en_x_te, en_y_te, len(EN_labels), epochs=5)
+    en_model, en_acc = train("emnist", en_x_tr, en_y_tr, en_x_te, en_y_te, len(EN_labels), epochs=10, batch_size=128)
 
     bg_x_tr, bg_y_tr, bg_x_te, bg_y_te = load_cmnist("cmnist", "balanced42")
-    bg_model, bg_acc = train("cmnist", bg_x_tr, bg_y_tr, bg_x_te, bg_y_te, len(BG_labels), epochs=10)
+    bg_model, bg_acc = train("cmnist", bg_x_tr, bg_y_tr, bg_x_te, bg_y_te, len(BG_labels), epochs=10, batch_size=64)
 
     print(f"EN acc: {en_acc:.4f} | BG acc: {bg_acc:.4f}")
     draw_and_predict(en_model, bg_model)
